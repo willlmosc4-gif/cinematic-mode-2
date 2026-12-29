@@ -25,6 +25,11 @@ std::atomic<int> barSize{120};
 std::atomic<int> opacity{100};
 std::atomic<std::uint32_t> rgb{0};
 
+std::string modName;
+std::string barsText = "BARS";
+std::string uiText = "UI";
+int buttonOpacity = 100;
+
 std::uint32_t parseColor(std::string s) {
     const bool hex = s.find_first_of("#xXabcdefABCDEF") != std::string::npos;
     if (!s.empty() && s[0] == '#') s.erase(0, 1);
@@ -52,6 +57,58 @@ void draw() {
     }
     pl::modmenu::submitDrawCommands(ModuleId, commands);
 }
+
+void makeButton(const char *id, const char *name, const std::string &text,
+                int keyCode, bool togglesBars) {
+    const auto alpha = static_cast<std::uint32_t>(buttonOpacity * 255 / 100) << 24;
+    pl::modmenu::unregisterButton(id);
+    pl::modmenu::ButtonBuilder button(id, name);
+    button.modId(modName)
+        .moduleId(ModuleId)
+        .label(text)
+        .androidKeyCode(keyCode)
+        .behavior(pl::modmenu::ButtonBehavior::Click)
+        .styleColors(alpha | 0xC6C6C6u, alpha | 0x3C8527u, alpha | 0x1E1E1Fu)
+        .textColor(alpha | 0x1E1E1Fu)
+        .activeTextColor(alpha | 0xFFFFFFu);
+    if (togglesBars) {
+        button.onEvent([](auto, pl::modmenu::ButtonEvent event, float) {
+            if (event == pl::modmenu::ButtonEvent::Click) {
+                barsShown = !barsShown;
+                draw();
+            }
+        });
+    }
+    button.registerButton();
+}
+
+void makeButtons() {
+    makeButton(BarsButtonId, "Cinematic Bars", barsText, 0, true);
+    makeButton(UiButtonId, "Hide UI", uiText, 131, false);
+}
+
+void onSetting(std::string_view key, const std::string &value) {
+    if (key == "barSize") barSize = std::atoi(value.c_str());
+    if (key == "opacity") opacity = std::atoi(value.c_str());
+    if (key == "color") rgb = parseColor(value);
+    if (key == "barsText") { barsText = value; makeButtons(); }
+    if (key == "uiText") { uiText = value; makeButtons(); }
+    if (key == "buttonOpacity") {
+        buttonOpacity = std::atoi(value.c_str());
+        makeButtons();
+    }
+    if (key == "reset") {
+        barSize = 120;
+        opacity = 100;
+        rgb = 0;
+        barsShown = true;
+        barsText = "BARS";
+        uiText = "UI";
+        buttonOpacity = 100;
+        makeButtons();
+    }
+    draw();
+}
 }
 
 ClangeMeMod &ClangeMeMod::instance() {
@@ -75,51 +132,31 @@ bool ClangeMeMod::load() {
 }
 
 bool ClangeMeMod::enable() {
+    using pl::modmenu::ConfigType;
     moduleOn = mConfig.enabled;
+    modName = getSelf().getId();
     pl::modmenu::ModuleBuilder(ModuleId, "Cinematic Mode")
-        .modId(getSelf().getId())
+        .modId(modName)
         .description("Cinematic photo mode")
         .defaultEnabled(moduleOn)
         .onToggle([](auto, bool on) {
             moduleOn = on;
             draw();
         })
-        .config("barSize", "Bar Size", pl::modmenu::ConfigType::SliderInt,
-                "120", "0", "400")
-        .config("opacity", "Opacity %", pl::modmenu::ConfigType::SliderInt,
-                "100", "0", "100")
-        .config("color", "Bar Colour", pl::modmenu::ConfigType::Color,
-                "#000000")
+        .config("barSize", "Bar Size", ConfigType::SliderInt, "120", "0", "400")
+        .config("opacity", "Bar Opacity %", ConfigType::SliderInt, "100", "0", "100")
+        .config("color", "Bar Colour", ConfigType::Color, "#000000")
+        .config("barsText", "BARS Button Text", ConfigType::Text, "BARS")
+        .config("uiText", "UI Button Text", ConfigType::Text, "UI")
+        .config("buttonOpacity", "Button Opacity %", ConfigType::SliderInt,
+                "100", "10", "100")
+        .config("reset", "Reset Settings", ConfigType::Button)
         .onConfigChanged([](auto, auto key, auto value) {
-            const std::string text(value);
-            if (key == "barSize") barSize = std::atoi(text.c_str());
-            if (key == "opacity") opacity = std::atoi(text.c_str());
-            if (key == "color") rgb = parseColor(text);
-            draw();
+            onSetting(key, std::string(value));
         })
         .registerModule();
 
-    pl::modmenu::ButtonBuilder(BarsButtonId, "Cinematic Bars")
-        .modId(getSelf().getId())
-        .moduleId(ModuleId)
-        .label("BARS")
-        .behavior(pl::modmenu::ButtonBehavior::Click)
-        .onEvent([](auto, pl::modmenu::ButtonEvent event, float) {
-            if (event == pl::modmenu::ButtonEvent::Click) {
-                barsShown = !barsShown;
-                draw();
-            }
-        })
-        .registerButton();
-
-    // Sends the F1 key, which may hide the game's HUD
-    pl::modmenu::ButtonBuilder(UiButtonId, "Hide UI")
-        .modId(getSelf().getId())
-        .moduleId(ModuleId)
-        .label("UI")
-        .androidKeyCode(131)
-        .behavior(pl::modmenu::ButtonBehavior::Click)
-        .registerButton();
+    makeButtons();
 
     running = true;
     std::thread([] {
