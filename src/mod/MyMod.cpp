@@ -1,9 +1,11 @@
 #include "mod/MyMod.h"
 
-#include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <pl/Mod.hpp>
@@ -13,21 +15,27 @@ namespace clange_me {
 
 namespace {
 constexpr const char *ModuleId = "cinematic_mode.main";
-constexpr const char *BlackId = "cinematic_mode.black";
-constexpr float ScreenHeight = 1080.0f;
-bool barsOn = true;
-int barSize = 120;
+std::atomic<bool> running{false};
+std::atomic<bool> barsOn{true};
+std::atomic<int> barSize{120};
 
 void draw() {
     std::vector<pl::modmenu::DrawCommand> commands;
     if (barsOn) {
-        const float h = static_cast<float>(barSize);
-        commands.push_back({.type = pl::modmenu::DrawCommandType::Image,
-                            .x = 0.0f, .y = 0.0f, .w = 3000.0f, .h = h,
-                            .imageId = BlackId});
-        commands.push_back({.type = pl::modmenu::DrawCommandType::Image,
-                            .x = 0.0f, .y = ScreenHeight - h, .w = 3000.0f, .h = h,
-                            .imageId = BlackId});
+        const auto screen = pl::modmenu::getHudSurfaceSize();
+        const float width = screen.width > 0 ? screen.width : 2400.0f;
+        const float height = screen.height > 0 ? screen.height : 1080.0f;
+        const float h = static_cast<float>(barSize.load());
+        for (float y : {0.0f, height - h}) {
+            pl::modmenu::DrawCommand bar;
+            bar.type = pl::modmenu::DrawCommandType::RectFilled;
+            bar.x = 0.0f;
+            bar.y = y;
+            bar.w = width;
+            bar.h = h;
+            bar.color = 0xFF000000;
+            commands.push_back(bar);
+        }
     }
     pl::modmenu::submitDrawCommands(ModuleId, commands);
 }
@@ -54,8 +62,6 @@ bool ClangeMeMod::load() {
 }
 
 bool ClangeMeMod::enable() {
-    static const std::array<unsigned char, 4> black{0, 0, 0, 255};
-    pl::modmenu::registerImage(BlackId, black, 1, 1);
     barsOn = mConfig.enabled;
     pl::modmenu::ModuleBuilder(ModuleId, "Cinematic Mode")
         .modId(getSelf().getId())
@@ -66,17 +72,27 @@ bool ClangeMeMod::enable() {
             draw();
         })
         .config("barSize", "Bar Size", pl::modmenu::ConfigType::SliderInt,
-                "120", "0", "300")
-        .onConfigChanged([](auto, auto, auto value) {
-            barSize = std::atoi(std::string(value).c_str());
-            draw();
+                "120", "0", "400")
+        .onConfigChanged([](auto, auto key, auto value) {
+            if (key == "barSize") {
+                barSize = std::atoi(std::string(value).c_str());
+                draw();
+            }
         })
         .registerModule();
-    draw();
+
+    running = true;
+    std::thread([] {
+        while (running) {
+            draw();
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        }
+    }).detach();
     return true;
 }
 
 bool ClangeMeMod::disable() {
+    running = false;
     pl::modmenu::unregisterModule(ModuleId);
     return true;
 }
