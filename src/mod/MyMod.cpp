@@ -35,8 +35,6 @@ std::atomic<int> opacity{100};
 std::atomic<std::uint32_t> rgb{0};
 
 std::string modName;
-std::string barsText = "BARS";
-std::string uiText = "UI";
 bool barsBlocky = true;
 bool uiBlocky = true;
 int buttonOpacity = 100;
@@ -69,28 +67,21 @@ void draw() {
     pl::modmenu::submitDrawCommands(ModuleId, commands);
 }
 
-// art == nullptr means a plain text button (used for custom text)
-void makeButton(const char *id, const char *name, const std::string &text,
-                const char *art, int keyCode, bool togglesBars) {
-    const auto alpha = static_cast<std::uint32_t>(buttonOpacity * 255 / 100) << 24;
+void makeButton(const char *id, const char *name, const char *art,
+                int keyCode, bool togglesBars) {
+    const std::string fade = std::to_string(buttonOpacity / 100.0f);
     pl::modmenu::unregisterButton(id);
     pl::modmenu::ButtonBuilder button(id, name);
     button.modId(modName)
         .moduleId(ModuleId)
-        .label(text)
+        .label(" ")
+        .sizeScale(1.0f, 1.0f)
         .androidKeyCode(keyCode)
-        .behavior(pl::modmenu::ButtonBehavior::Click);
-    if (art) {
-        const std::string fade = std::to_string(buttonOpacity / 100.0f);
-        button.svgIcon("<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128' "
-                       "viewBox='0 0 128 128'><g opacity='" + fade + "'>" + art +
-                       "</g></svg>")
-            .styleColors(0x01000000u, 0x01000000u, 0x01000000u);
-    } else {
-        button.styleColors(alpha | 0x808080u, alpha | 0x686868u, alpha | 0x000000u)
-            .textColor(alpha | 0x111111u)
-            .activeTextColor(alpha | 0xFFFFFFu);
-    }
+        .behavior(pl::modmenu::ButtonBehavior::Click)
+        .svgIcon("<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128' "
+                 "viewBox='0 0 128 128'><g opacity='" + fade + "'>" + art +
+                 "</g></svg>")
+        .styleColors(0x01000000u, 0x01000000u, 0x01000000u);
     if (togglesBars) {
         button.onEvent([](auto, pl::modmenu::ButtonEvent event, float) {
             if (event == pl::modmenu::ButtonEvent::Click) {
@@ -103,10 +94,10 @@ void makeButton(const char *id, const char *name, const std::string &text,
 }
 
 void makeButtons() {
-    const char *barsArt = barsText == "BARS" ? (barsBlocky ? kBarsBlocky : kBarsSans) : nullptr;
-    const char *uiArt = uiText == "UI" ? (uiBlocky ? kUiBlocky : kUiSans) : nullptr;
-    makeButton(BarsButtonId, "Cinematic Bars", barsText, barsArt, 0, true);
-    makeButton(UiButtonId, "Hide UI", uiText, uiArt, 131, false);
+    makeButton(BarsButtonId, "Cinematic Bars",
+               barsBlocky ? kBarsBlocky : kBarsSans, 0, true);
+    makeButton(UiButtonId, "Hide UI",
+               uiBlocky ? kUiBlocky : kUiSans, 131, false);
 }
 
 void onSetting(std::string_view key, const std::string &value) {
@@ -114,8 +105,6 @@ void onSetting(std::string_view key, const std::string &value) {
     if (key == "barSize") barSize = std::atoi(value.c_str());
     if (key == "opacity") opacity = std::atoi(value.c_str());
     if (key == "color") rgb = parseColor(value);
-    if (key == "barsText") { barsText = value; makeButtons(); }
-    if (key == "uiText") { uiText = value; makeButtons(); }
     if (key == "barsBlocky") { barsBlocky = on; makeButtons(); }
     if (key == "uiBlocky") { uiBlocky = on; makeButtons(); }
     if (key == "buttonOpacity") {
@@ -127,8 +116,6 @@ void onSetting(std::string_view key, const std::string &value) {
         opacity = 100;
         rgb = 0;
         barsShown = true;
-        barsText = "BARS";
-        uiText = "UI";
         barsBlocky = true;
         uiBlocky = true;
         buttonOpacity = 100;
@@ -175,8 +162,6 @@ bool ClangeMeMod::enable() {
         .config("color", "Bar Colour", ConfigType::Color, "#000000")
         .config("barsBlocky", "Bars Font: Blocky (off = Sans)", ConfigType::Toggle, "true")
         .config("uiBlocky", "UI Font: Blocky (off = Sans)", ConfigType::Toggle, "true")
-        .config("barsText", "BARS Button Text", ConfigType::Text, "BARS")
-        .config("uiText", "UI Button Text", ConfigType::Text, "UI")
         .config("buttonOpacity", "Button Opacity %", ConfigType::SliderInt,
                 "100", "10", "100")
         .config("reset", "Reset Settings", ConfigType::Button)
