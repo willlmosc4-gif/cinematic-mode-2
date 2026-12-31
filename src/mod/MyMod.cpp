@@ -11,6 +11,7 @@
 
 #include <pl/Mod.hpp>
 #include <pl/ModMenu.hpp>
+#include "mod/Saturation.h"
 
 namespace clange_me {
 
@@ -171,7 +172,7 @@ bool ClangeMeMod::enable() {
         .registerModule();
 
     makeButtons();
-
+    saturation::start(getSelf().getId());
     running = true;
     std::thread([] {
         while (running) {
