@@ -11,7 +11,7 @@
 
 #include <pl/Mod.hpp>
 #include <pl/ModMenu.hpp>
-#include "mod/Saturation.h"
+#include "mod/Effects.h"
 
 namespace clange_me {
 
