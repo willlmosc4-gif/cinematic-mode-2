@@ -118,4 +118,84 @@ void onSetting(std::string_view key, const std::string &value) {
         rgb = 0;
         barsShown = true;
         barsBlocky = true;
-   
+        uiBlocky = true;
+        buttonOpacity = 100;
+        makeButtons();
+    }
+    fx::set(key, value);
+    draw();
+}
+}
+
+ClangeMeMod &ClangeMeMod::instance() {
+    static ClangeMeMod instance;
+    return instance;
+}
+
+ClangeMeMod::ClangeMeMod() : mSelf(*ll::mod::NativeMod::current()) {}
+
+bool ClangeMeMod::load() {
+    auto &self = getSelf();
+    std::error_code ec;
+    std::filesystem::create_directories(self.getDataDir(), ec);
+    if (ec) return false;
+    std::filesystem::create_directories(self.getConfigDir(), ec);
+    if (ec) return false;
+    mConfigFile.emplace();
+    if (!mConfigFile->load()) return false;
+    mConfig = mConfigFile->value();
+    return true;
+}
+
+bool ClangeMeMod::enable() {
+    using pl::modmenu::ConfigType;
+    moduleOn = mConfig.enabled;
+    modName = getSelf().getId();
+    pl::modmenu::ModuleBuilder(ModuleId, "Cinematic Mode")
+        .modId(modName)
+        .description("Cinematic photo mode")
+        .defaultEnabled(moduleOn)
+        .onToggle([](auto, bool on) {
+            moduleOn = on;
+            draw();
+        })
+        .config("barSize", "Bar Size", ConfigType::SliderInt, "120", "0", "400")
+        .config("opacity", "Bar Opacity %", ConfigType::SliderInt, "100", "0", "100")
+        .config("color", "Bar Colour", ConfigType::Color, "#000000")
+        .config("barsBlocky", "Bars Font", ConfigType::Toggle, "true")
+        .config("uiBlocky", "UI Font", ConfigType::Toggle, "true")
+        .config("buttonOpacity", "Button Opacity %", ConfigType::SliderInt,
+                "100", "10", "100")
+        .config("reset", "Reset Settings", ConfigType::Button)
+        .onConfigChanged([](auto, auto key, auto value) {
+            onSetting(key, std::string(value));
+        })
+        .registerModule();
+
+    makeButtons();
+    fx::start(ModuleId);
+
+    running = true;
+    std::thread([] {
+        while (running) {
+            draw();
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        }
+    }).detach();
+    return true;
+}
+
+bool ClangeMeMod::disable() {
+    running = false;
+    pl::modmenu::unregisterButton(BarsButtonId);
+    pl::modmenu::unregisterButton(UiButtonId);
+    pl::modmenu::unregisterModule(ModuleId);
+    return true;
+}
+
+bool ClangeMeMod::unload() {
+    mConfigFile.reset();
+    return true;
+}
+
+} // namespace clange_me
