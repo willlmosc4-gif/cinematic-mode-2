@@ -11,7 +11,7 @@
 
 #include <pl/Mod.hpp>
 #include <pl/ModMenu.hpp>
-#include "mod/Effects.h"
+#include "mod/Studio.h"
 
 namespace clange_me {
 
@@ -173,7 +173,7 @@ bool ClangeMeMod::enable() {
         .registerModule();
 
     makeButtons();
-    fx::start(ModuleId);
+    fx::start(ModuleId, getSelf().getConfigDir().string(), onSetting);;
 
     running = true;
     std::thread([] {
