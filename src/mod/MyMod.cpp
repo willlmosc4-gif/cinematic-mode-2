@@ -122,6 +122,7 @@ void onSetting(std::string_view key, const std::string &value) {
         buttonOpacity = 100;
         makeButtons();
     }
+    fx::set(key, value);
     draw();
 }
 }
@@ -172,7 +173,7 @@ bool ClangeMeMod::enable() {
         .registerModule();
 
     makeButtons();
-    saturation::start(getSelf().getId());
+    fx::start(ModuleId);
     running = true;
     std::thread([] {
         while (running) {
