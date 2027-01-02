@@ -11,7 +11,7 @@
 
 #include <pl/Mod.hpp>
 #include <pl/ModMenu.hpp>
-#include "mod/Studio2.h"
+#include "mod/Studio3.h"
 
 namespace clange_me {
 
